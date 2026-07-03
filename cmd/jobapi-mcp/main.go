@@ -18,8 +18,8 @@ var (
 )
 
 func main() {
-	apiURL      := flag.String("api-url", "https://jobapi.in/v1", "jobapi.in API base URL")
-	staging     := flag.Bool("staging", false, "use staging.jobapi.in/v1 as the API base URL")
+	apiURL := flag.String("api-url", "https://jobapi.in/v1", "jobapi.in API base URL")
+	staging := flag.Bool("staging", false, "use staging.jobapi.in/v1 as the API base URL")
 	showVersion := flag.Bool("version", false, "print version and exit")
 	flag.Parse()
 
@@ -55,6 +55,12 @@ func main() {
 	s.AddTool(tool, handler)
 
 	tool, handler = tools.ListTechnologiesTool(c)
+	s.AddTool(tool, handler)
+
+	tool, handler = tools.FetchJobPostingTool()
+	s.AddTool(tool, handler)
+
+	tool, handler = tools.CreateJobTool(c)
 	s.AddTool(tool, handler)
 
 	if err := server.ServeStdio(s); err != nil {

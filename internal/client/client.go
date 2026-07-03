@@ -1,6 +1,7 @@
 package client
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -141,6 +142,74 @@ func (c *Client) GetJob(ctx context.Context, id string) (*Job, error) {
 		return nil, err
 	}
 	return &job, nil
+}
+
+// CreateJobRequest is the body for POST /v1/jobs. Its JSON shape must match the
+// server's createJobRequest exactly. Company fields are never sent — the server
+// fills them from the API key.
+type CreateJobRequest struct {
+	Title            string   `json:"title"`
+	Description      string   `json:"description"`
+	Requirements     []string `json:"requirements"`
+	Responsibilities []string `json:"responsibilities"`
+	Salary           Salary   `json:"salary"`
+	WorkMode         string   `json:"workMode"`
+	Country          *string  `json:"country,omitempty"`
+	City             *string  `json:"city,omitempty"`
+	ApplyURL         string   `json:"applyUrl"`
+	Body             *string  `json:"body,omitempty"`
+}
+
+// ProblemDetail is the RFC 9457 error body the server returns on 4xx.
+type ProblemDetail struct {
+	Type   string `json:"type"`
+	Title  string `json:"title"`
+	Detail string `json:"detail"`
+	Status int    `json:"status"`
+}
+
+// CreateJob POSTs a job with Authorization: Bearer <apiKey>.
+// It returns (*Job, nil, nil) on 201, (nil, *ProblemDetail, nil) on a handled
+// 4xx, or (nil, nil, err) on a transport/decoding failure.
+func (c *Client) CreateJob(ctx context.Context, apiKey string, jobReq CreateJobRequest) (*Job, *ProblemDetail, error) {
+	body, err := json.Marshal(jobReq)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+"/jobs", bytes.NewReader(body))
+	if err != nil {
+		return nil, nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+apiKey)
+
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode == http.StatusCreated {
+		var job Job
+		if err := json.NewDecoder(resp.Body).Decode(&job); err != nil {
+			return nil, nil, err
+		}
+		return &job, nil, nil
+	}
+
+	if resp.StatusCode >= 400 && resp.StatusCode < 500 {
+		var pd ProblemDetail
+		if err := json.NewDecoder(resp.Body).Decode(&pd); err != nil {
+			return nil, nil, fmt.Errorf("API error: status %d (failed to parse problem details: %w)", resp.StatusCode, err)
+		}
+		if pd.Status == 0 {
+			pd.Status = resp.StatusCode
+		}
+		return nil, &pd, nil
+	}
+
+	return nil, nil, fmt.Errorf("API error: status %d", resp.StatusCode)
 }
 
 func (c *Client) ListTechnologies(ctx context.Context) ([]string, error) {

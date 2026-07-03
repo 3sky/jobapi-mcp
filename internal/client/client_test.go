@@ -2,8 +2,10 @@ package client_test
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/3sky/jobapi-mcp/internal/client"
@@ -93,6 +95,161 @@ func TestGetJobReturnsJob(t *testing.T) {
 	}
 	if job == nil || job.ID != "01HQ" {
 		t.Errorf("expected job with ID 01HQ, got %v", job)
+	}
+}
+
+func sampleCreateReq() client.CreateJobRequest {
+	return client.CreateJobRequest{
+		Title:            "Senior Go Engineer",
+		Description:      "Build the jobapi platform",
+		Requirements:     []string{"Go", "Kubernetes"},
+		Responsibilities: []string{"Ship features"},
+		Salary:           client.Salary{Min: 20000, Max: 30000, Currency: "PLN", Period: "monthly"},
+		WorkMode:         "remote",
+		ApplyURL:         "https://acme.com/apply",
+	}
+}
+
+func TestCreateJobSuccess(t *testing.T) {
+	var gotAuth, gotMethod, gotPath string
+	var gotBody map[string]any
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotAuth = r.Header.Get("Authorization")
+		gotMethod = r.Method
+		gotPath = r.URL.Path
+		body, _ := io.ReadAll(r.Body)
+		json.Unmarshal(body, &gotBody)
+
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusCreated)
+		json.NewEncoder(w).Encode(client.Job{ID: "01HQNEW", Title: "Senior Go Engineer"})
+	}))
+	defer ts.Close()
+
+	c := client.New(ts.URL)
+	job, problem, err := c.CreateJob(t.Context(), "secret-key", sampleCreateReq())
+
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if problem != nil {
+		t.Fatalf("expected no problem, got %+v", problem)
+	}
+	if job == nil || job.ID != "01HQNEW" {
+		t.Fatalf("expected created job 01HQNEW, got %v", job)
+	}
+	if gotMethod != http.MethodPost {
+		t.Errorf("method = %q, want POST", gotMethod)
+	}
+	if gotPath != "/jobs" {
+		t.Errorf("path = %q, want /jobs", gotPath)
+	}
+	if gotAuth != "Bearer secret-key" {
+		t.Errorf("auth = %q, want 'Bearer secret-key'", gotAuth)
+	}
+	// Company fields must never be sent — the server fills them from the key.
+	if _, ok := gotBody["company"]; ok {
+		t.Errorf("payload must not contain company field, got %v", gotBody)
+	}
+	// Optional nil pointers must be omitted, not sent as null.
+	if _, ok := gotBody["country"]; ok {
+		t.Errorf("payload must omit nil country, got %v", gotBody)
+	}
+	if _, ok := gotBody["body"]; ok {
+		t.Errorf("payload must omit nil body, got %v", gotBody)
+	}
+	// Nested salary object shape.
+	salary, ok := gotBody["salary"].(map[string]any)
+	if !ok {
+		t.Fatalf("salary must be a nested object, got %v", gotBody["salary"])
+	}
+	if salary["currency"] != "PLN" {
+		t.Errorf("salary.currency = %v, want PLN", salary["currency"])
+	}
+	if _, ok := gotBody["applyUrl"]; !ok {
+		t.Errorf("payload must contain applyUrl, got %v", gotBody)
+	}
+}
+
+func TestCreateJobReturnsProblemDetailOn4xx(t *testing.T) {
+	cases := []struct {
+		name   string
+		status int
+	}{
+		{"validation 400", http.StatusBadRequest},
+		{"business rule 422", http.StatusUnprocessableEntity},
+		{"unauthorized 401", http.StatusUnauthorized},
+		{"no credits 402", http.StatusPaymentRequired},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/problem+json")
+				w.WriteHeader(tc.status)
+				json.NewEncoder(w).Encode(client.ProblemDetail{
+					Type:   "https://jobapi.in/problems/x",
+					Title:  "Some Title",
+					Detail: "some detail",
+					Status: tc.status,
+				})
+			}))
+			defer ts.Close()
+
+			c := client.New(ts.URL)
+			job, problem, err := c.CreateJob(t.Context(), "key", sampleCreateReq())
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if job != nil {
+				t.Errorf("expected nil job on %d, got %v", tc.status, job)
+			}
+			if problem == nil {
+				t.Fatalf("expected problem detail on %d, got nil", tc.status)
+			}
+			if problem.Status != tc.status {
+				t.Errorf("problem.Status = %d, want %d", problem.Status, tc.status)
+			}
+			if problem.Detail != "some detail" {
+				t.Errorf("problem.Detail = %q, want 'some detail'", problem.Detail)
+			}
+		})
+	}
+}
+
+func TestCreateJobProblemStatusFallsBackToHTTPStatus(t *testing.T) {
+	// Server returns a problem body without an explicit "status" field.
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusBadRequest)
+		io.WriteString(w, `{"title":"Validation Error","detail":"title is required"}`)
+	}))
+	defer ts.Close()
+
+	c := client.New(ts.URL)
+	_, problem, err := c.CreateJob(t.Context(), "key", sampleCreateReq())
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if problem == nil || problem.Status != http.StatusBadRequest {
+		t.Fatalf("expected problem with status 400, got %+v", problem)
+	}
+}
+
+func TestCreateJobReturnsErrorOn5xx(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer ts.Close()
+
+	c := client.New(ts.URL)
+	job, problem, err := c.CreateJob(t.Context(), "key", sampleCreateReq())
+	if err == nil {
+		t.Fatal("expected transport-level error on 500")
+	}
+	if job != nil || problem != nil {
+		t.Errorf("expected nil job and problem on 500, got job=%v problem=%v", job, problem)
+	}
+	if !strings.Contains(err.Error(), "500") {
+		t.Errorf("error should mention status 500, got %v", err)
 	}
 }
 
