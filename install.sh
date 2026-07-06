@@ -29,6 +29,7 @@ rm "/tmp/${TARBALL}"
 if [ -w "$INSTALL_DIR" ]; then
     mv "/tmp/${BINARY}" "${INSTALL_DIR}/${BINARY}"
 else
+    echo "${INSTALL_DIR} is not writable — using sudo (you may be prompted for your password)."
     sudo mv "/tmp/${BINARY}" "${INSTALL_DIR}/${BINARY}"
 fi
 

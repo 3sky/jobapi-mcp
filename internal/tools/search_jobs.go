@@ -13,7 +13,10 @@ func SearchJobsTool(c *client.Client) (mcp.Tool, func(context.Context, mcp.CallT
 	tool := mcp.NewTool("search_jobs",
 		mcp.WithDescription("Search for IT job listings. Filter by keyword, technology stack, work mode, or salary range."),
 		mcp.WithString("query",
-			mcp.Description("Full-text search query, e.g. 'golang microservices'"),
+			mcp.Description("Full-text search query over title/description/body, e.g. 'golang microservices'. Does NOT match company names — use the company filter for those."),
+		),
+		mcp.WithString("company",
+			mcp.Description("Filter by company name (case-insensitive substring match), e.g. 'Enterploy'."),
 		),
 		mcp.WithArray("technologies",
 			mcp.Description("Required technology tags, e.g. ['Go', 'Kubernetes']. Use list_technologies to see valid values."),
@@ -42,6 +45,7 @@ func SearchJobsTool(c *client.Client) (mcp.Tool, func(context.Context, mcp.CallT
 		args := req.GetArguments()
 
 		query, _ := args["query"].(string)
+		company, _ := args["company"].(string)
 		workMode, _ := args["work_mode"].(string)
 		currency, _ := args["currency"].(string)
 		cursor, _ := args["cursor"].(string)
@@ -63,6 +67,7 @@ func SearchJobsTool(c *client.Client) (mcp.Tool, func(context.Context, mcp.CallT
 			resp, err := c.SearchJobs(ctx, client.SearchParams{
 				Query:        query,
 				Technologies: techs,
+				Company:      company,
 				Limit:        limit,
 				Cursor:       cursor,
 			})
@@ -80,6 +85,7 @@ func SearchJobsTool(c *client.Client) (mcp.Tool, func(context.Context, mcp.CallT
 			resp, err := c.SearchJobs(ctx, client.SearchParams{
 				Query:        query,
 				Technologies: techs,
+				Company:      company,
 				Limit:        100,
 				Cursor:       nextCursor,
 			})

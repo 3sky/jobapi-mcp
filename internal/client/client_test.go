@@ -28,6 +28,7 @@ func TestSearchJobsBuildsQueryString(t *testing.T) {
 	resp, err := c.SearchJobs(t.Context(), client.SearchParams{
 		Query:        "go",
 		Technologies: []string{"Go", "Kubernetes"},
+		Company:      "Enterploy",
 		Limit:        10,
 		Cursor:       "abc",
 	})
@@ -38,8 +39,8 @@ func TestSearchJobsBuildsQueryString(t *testing.T) {
 	if gotPath != "/jobs" {
 		t.Errorf("path = %q, want /jobs", gotPath)
 	}
-	// url.Values.Encode sorts keys alphabetically: cursor, limit, req, s
-	want := "cursor=abc&limit=10&req=Go%2CKubernetes&s=go"
+	// url.Values.Encode sorts keys alphabetically: company, cursor, limit, req, s
+	want := "company=Enterploy&cursor=abc&limit=10&req=Go%2CKubernetes&s=go"
 	if gotQuery != want {
 		t.Errorf("query = %q, want %q", gotQuery, want)
 	}

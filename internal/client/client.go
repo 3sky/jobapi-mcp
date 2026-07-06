@@ -72,6 +72,7 @@ type TechResponse struct {
 type SearchParams struct {
 	Query        string
 	Technologies []string
+	Company      string
 	Limit        int
 	Cursor       string
 }
@@ -83,6 +84,9 @@ func (c *Client) SearchJobs(ctx context.Context, p SearchParams) (*JobsResponse,
 	}
 	if len(p.Technologies) > 0 {
 		q.Set("req", strings.Join(p.Technologies, ","))
+	}
+	if p.Company != "" {
+		q.Set("company", p.Company)
 	}
 	if p.Limit > 0 {
 		q.Set("limit", fmt.Sprintf("%d", p.Limit))
