@@ -39,6 +39,18 @@ archives:
 checksum:
   name_template: "checksums.txt"
 
+# CycloneDX SBOM per archive, generated with Syft. GoReleaser attaches each
+# ${archive}.sbom.json to the release automatically. Requires syft on PATH.
+sboms:
+  - id: archive-sbom
+    artifacts: archive
+    documents:
+      - "${artifact}.sbom.json"
+    args:
+      - "$artifact"
+      - "--output"
+      - "cyclonedx-json=$document"
+
 # Keyless (OIDC) Cosign signature over checksums.txt. Emits both the signature
 # (.sig) and the signing certificate (.pem) so `cosign verify-blob` works without
 # a separately-stored public key. Requires id-token: write in the workflow.

@@ -58,6 +58,15 @@ cosign verify-blob \
 sha256sum --check --ignore-missing checksums.txt
 ```
 
+Each archive also ships a matching CycloneDX SBOM
+(`jobapi-mcp_<os>_<arch>.tar.gz.sbom.json`) listing its dependencies. Every tag
+is additionally scanned with [Grype](https://github.com/anchore/grype); a release
+is blocked if any dependency has a HIGH-or-worse CVE. Inspect an SBOM with:
+
+```bash
+grype sbom:./jobapi-mcp_linux_amd64.tar.gz.sbom.json
+```
+
 ## Configuration
 
 ### Claude Desktop
