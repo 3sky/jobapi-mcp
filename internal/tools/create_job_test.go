@@ -41,6 +41,7 @@ func validCreateArgs() map[string]any {
 		},
 		"workMode": "remote",
 		"applyUrl": "https://acme.com/apply",
+		"body":     "We are hiring a senior engineer.",
 	}
 }
 
@@ -156,8 +157,12 @@ func TestCreateJobSuccess(t *testing.T) {
 		t.Errorf("requirements = %v, want 2 items", m.gotReq.Requirements)
 	}
 	// Optional unset fields stay nil.
-	if m.gotReq.Country != nil || m.gotReq.City != nil || m.gotReq.Body != nil {
-		t.Errorf("expected nil country/city/body, got %v %v %v", m.gotReq.Country, m.gotReq.City, m.gotReq.Body)
+	if m.gotReq.Country != nil || m.gotReq.City != nil {
+		t.Errorf("expected nil country/city, got %v %v", m.gotReq.Country, m.gotReq.City)
+	}
+	if m.gotReq.EmploymentType != nil || m.gotReq.ApplicantLocationRequirements != nil {
+		t.Errorf("expected nil employmentType/ALR, got %v %v",
+			m.gotReq.EmploymentType, m.gotReq.ApplicantLocationRequirements)
 	}
 	text := extractText(t, result)
 	if !strings.Contains(text, "01HQNEW") || !strings.Contains(text, "credit spent") {
@@ -184,8 +189,28 @@ func TestCreateJobPassesOptionalFields(t *testing.T) {
 	if m.gotReq.City == nil || *m.gotReq.City != "Warsaw" {
 		t.Errorf("city = %v, want Warsaw", m.gotReq.City)
 	}
-	if m.gotReq.Body == nil || *m.gotReq.Body != "A longer description." {
+	if m.gotReq.Body != "A longer description." {
 		t.Errorf("body = %v", m.gotReq.Body)
+	}
+}
+
+func TestCreateJobPassesJobPostingFields(t *testing.T) {
+	t.Setenv("JOBAPI_API_KEY", "k")
+
+	args := validCreateArgs()
+	args["employmentType"] = "CONTRACTOR"
+	args["applicantLocationRequirements"] = []any{"Poland", "Germany"}
+
+	m := &mockCreator{job: &client.Job{ID: "01HQ"}}
+	if _, err := callCreateJob(t, m, args); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if m.gotReq.EmploymentType == nil || *m.gotReq.EmploymentType != "CONTRACTOR" {
+		t.Errorf("employmentType = %v, want CONTRACTOR", m.gotReq.EmploymentType)
+	}
+	alr := m.gotReq.ApplicantLocationRequirements
+	if len(alr) != 2 || alr[0] != "Poland" || alr[1] != "Germany" {
+		t.Errorf("applicantLocationRequirements = %v, want [Poland Germany]", alr)
 	}
 }
 

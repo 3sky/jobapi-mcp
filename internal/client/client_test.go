@@ -108,6 +108,7 @@ func sampleCreateReq() client.CreateJobRequest {
 		Salary:           client.Salary{Min: 20000, Max: 30000, Currency: "PLN", Period: "monthly"},
 		WorkMode:         "remote",
 		ApplyURL:         "https://acme.com/apply",
+		Body:             "We are hiring a senior engineer.",
 	}
 }
 
@@ -156,8 +157,17 @@ func TestCreateJobSuccess(t *testing.T) {
 	if _, ok := gotBody["country"]; ok {
 		t.Errorf("payload must omit nil country, got %v", gotBody)
 	}
-	if _, ok := gotBody["body"]; ok {
-		t.Errorf("payload must omit nil body, got %v", gotBody)
+	// body is required by the server, so it is always sent.
+	if gotBody["body"] != "We are hiring a senior engineer." {
+		t.Errorf("payload must carry body, got %v", gotBody["body"])
+	}
+	// The new posting fields are optional and must be omitted when unset,
+	// not sent as null — the server 422s an empty ALR on a non-remote role.
+	if _, ok := gotBody["employmentType"]; ok {
+		t.Errorf("payload must omit unset employmentType, got %v", gotBody)
+	}
+	if _, ok := gotBody["applicantLocationRequirements"]; ok {
+		t.Errorf("payload must omit unset applicantLocationRequirements, got %v", gotBody)
 	}
 	// Nested salary object shape.
 	salary, ok := gotBody["salary"].(map[string]any)

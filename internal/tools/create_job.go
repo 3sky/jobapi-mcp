@@ -19,7 +19,7 @@ type jobCreator interface {
 const createJobDescription = `Post a new job listing to jobapi.in. Credit-spending, non-reversible.
 
 Before calling this tool you MUST:
-1. Present the complete draft (title, description, requirements, responsibilities, salary, work mode, location, apply URL) to the user and get their explicit approval. Never post without it.
+1. Present the complete draft (title, description, body, requirements, responsibilities, salary, work mode, location, apply URL) to the user and get their explicit approval. Never post without it.
 2. Ask the user for a salary range if the source ad omits one — never invent salary figures.
 3. Validate requirement tags against list_technologies; each requirement must be a canonical tag from that list.
 
@@ -106,8 +106,17 @@ func CreateJobTool(c jobCreator) (mcp.Tool, func(context.Context, mcp.CallToolRe
 			mcp.Description("URL where candidates apply. Default to the source job posting URL."),
 		),
 		mcp.WithString("body",
+			mcp.Required(),
 			mcp.MaxLength(500),
-			mcp.Description("Optional longer description (max 500 characters)."),
+			mcp.Description("Full job description as PLAIN TEXT (max 500 characters). Required. Not Markdown or HTML — line breaks are kept, any markup is escaped and shown literally to readers. Summarise the source ad in prose; do not invent details it does not state."),
+		),
+		mcp.WithString("employmentType",
+			mcp.Enum("FULL_TIME", "PART_TIME", "CONTRACTOR", "TEMPORARY", "INTERN"),
+			mcp.Description("Employment type. Optional but recommended — it feeds the structured data search engines read. Take it from the source ad; do not guess."),
+		),
+		mcp.WithArray("applicantLocationRequirements",
+			mcp.Description("Countries the role may hire from, e.g. ['Poland', 'Germany']. ONLY valid when workMode is 'remote' — sending it otherwise is rejected. Recommended for remote roles: without it, search engines will not surface the listing as remote. Take it from the source ad; do not guess."),
+			mcp.WithStringItems(),
 		),
 	)
 
@@ -142,17 +151,21 @@ func CreateJobTool(c jobCreator) (mcp.Tool, func(context.Context, mcp.CallToolRe
 			Max:      asInt(salaryArg["max"]),
 		}
 
+		body, _ := args["body"].(string)
+
 		createReq := client.CreateJobRequest{
-			Title:            title,
-			Description:      description,
-			Requirements:     requirements,
-			Responsibilities: responsibilities,
-			Salary:           salary,
-			WorkMode:         workMode,
-			Country:          optionalString(args["country"]),
-			City:             optionalString(args["city"]),
-			ApplyURL:         applyURL,
-			Body:             optionalString(args["body"]),
+			Title:                         title,
+			Description:                   description,
+			Requirements:                  requirements,
+			Responsibilities:              responsibilities,
+			Salary:                        salary,
+			WorkMode:                      workMode,
+			Country:                       optionalString(args["country"]),
+			City:                          optionalString(args["city"]),
+			ApplyURL:                      applyURL,
+			Body:                          body,
+			EmploymentType:                optionalString(args["employmentType"]),
+			ApplicantLocationRequirements: req.GetStringSlice("applicantLocationRequirements", nil),
 		}
 
 		job, problem, err := c.CreateJob(ctx, apiKey, createReq)

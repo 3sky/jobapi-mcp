@@ -37,22 +37,24 @@ type Salary struct {
 }
 
 type Job struct {
-	ID               string   `json:"id"`
-	Company          Company  `json:"company"`
-	Title            string   `json:"title"`
-	Description      string   `json:"description"`
-	Requirements     []string `json:"requirements"`
-	Responsibilities []string `json:"responsibilities"`
-	Salary           Salary   `json:"salary"`
-	WorkMode         string   `json:"workMode"`
-	Country          *string  `json:"country"`
-	City             *string  `json:"city"`
-	Status           string   `json:"status"`
-	ExpiresAt        string   `json:"expiresAt"`
-	ExpiredAt        *string  `json:"expiredAt"`
-	CreatedAt        string   `json:"createdAt"`
-	ApplyURL         *string  `json:"applyUrl"`
-	Body             *string  `json:"body"`
+	ID                            string   `json:"id"`
+	Company                       Company  `json:"company"`
+	Title                         string   `json:"title"`
+	Description                   string   `json:"description"`
+	Requirements                  []string `json:"requirements"`
+	Responsibilities              []string `json:"responsibilities"`
+	Salary                        Salary   `json:"salary"`
+	WorkMode                      string   `json:"workMode"`
+	Country                       *string  `json:"country"`
+	City                          *string  `json:"city"`
+	Status                        string   `json:"status"`
+	ExpiresAt                     string   `json:"expiresAt"`
+	ExpiredAt                     *string  `json:"expiredAt"`
+	CreatedAt                     string   `json:"createdAt"`
+	ApplyURL                      *string  `json:"applyUrl"`
+	Body                          *string  `json:"body"`
+	EmploymentType                *string  `json:"employmentType"`
+	ApplicantLocationRequirements []string `json:"applicantLocationRequirements"`
 }
 
 type Pagination struct {
@@ -161,7 +163,10 @@ type CreateJobRequest struct {
 	Country          *string  `json:"country,omitempty"`
 	City             *string  `json:"city,omitempty"`
 	ApplyURL         string   `json:"applyUrl"`
-	Body             *string  `json:"body,omitempty"`
+	Body             string   `json:"body"`
+	EmploymentType   *string  `json:"employmentType,omitempty"`
+	// ApplicantLocationRequirements is remote-only; the server 422s it otherwise.
+	ApplicantLocationRequirements []string `json:"applicantLocationRequirements,omitempty"`
 }
 
 // ProblemDetail is the RFC 9457 error body the server returns on 4xx.
